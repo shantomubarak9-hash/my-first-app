@@ -61,15 +61,15 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:2px solid v
 </section>
 </div>
 <div id="toast" class="hide" role="status"></div>
- <script type="module">
+<script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,doc,setDoc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,doc,setDoc,updateDoc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyApgYXt8Ilmc4nB38ahA7TQKP_e9cRNolA",authDomain:"kotha-chat-9b863.firebaseapp.com",projectId:"kotha-chat-9b863",storageBucket:"kotha-chat-9b863.firebasestorage.app",messagingSenderId:"547358931196",appId:"1:547358931196:web:a73aae8bfc0ece6ec27f79"});
 const auth=getAuth(app),db=getFirestore(app);
 const $=i=>document.getElementById(i);
 const COL=["#4f46e5","#e11d74","#0891b2","#d97706","#16a34a","#9333ea"];
-let me=null,U=[],sent=[],recv=[],peer=null,unsubs=[],mode="login",seen=new Set(),first=true;
+let me=null,U=[],sent=[],recv=[],peer=null,unsubs=[],mode="login",seen=new Set(),first=true,call=null,ringT=null,tickT=null;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const col=n=>{let s=0;for(const ch of n)s+=ch.charCodeAt(0);return COL[s%COL.length]};
 const av=(n,p)=>{const a=el("div","av");a.style.background=col(n);if(p){const i=el("img");i.src=p;i.alt="";a.appendChild(i)}else a.textContent=n.charAt(0).toUpperCase();return a};
@@ -79,7 +79,24 @@ const ERR={"auth/invalid-credential":"Wrong email or password","auth/email-alrea
 const err=e=>toast(ERR[e.code]||e.code||"Something went wrong");
 const all=()=>sent.concat(recv).sort((a,b)=>a.ts-b.ts);
 const pair=id=>all().filter(m=>m.from==id||m.to==id);
-document.head.appendChild(el("style",0,".av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}#mine{padding:0;flex:none}#mine .av{width:38px;height:38px;font-size:16px}"));
+document.head.appendChild(el("style",0,`.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}#mine{padding:0;flex:none}#mine .av{width:38px;height:38px;font-size:16px}
+#toast{z-index:60}
+#cu{position:fixed;inset:0;z-index:50;background:#0b0d1a;color:#fff;display:flex;flex-direction:column;align-items:center;padding-top:calc(24px + env(safe-area-inset-top))}
+#cu video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cu #lv{inset:auto;top:calc(16px + env(safe-area-inset-top));right:14px;width:96px;height:136px;border-radius:12px;border:2px solid #ffffff55;z-index:2;transform:scaleX(-1)}
+#cu.aud #rv{opacity:0}
+#cu.aud #lv{display:none}
+#cu>div{position:relative;z-index:1}
+#cav{margin-top:14vh}
+#cav .av{width:120px;height:120px;font-size:48px}
+#cn{font-size:24px;font-weight:800;margin-top:14px;text-shadow:0 1px 6px #000}
+#cs{margin-top:6px;opacity:.9;text-shadow:0 1px 6px #000}
+#cu.live.vid #cav{display:none}
+#cu #cb{position:absolute;bottom:calc(36px + env(safe-area-inset-bottom));display:flex;gap:22px;z-index:3}
+.cbn{width:64px;height:64px;border-radius:50%;background:#ffffff30;font-size:26px;color:#fff}
+.cbn.off{background:#fff;color:#000}
+.cbn.red{background:#e11d48}
+.cbn.grn{background:#16a34a}`));
 const fi=el("input");fi.type="file";fi.accept="image/*";fi.className="hide";document.body.appendChild(fi);
 const shrink=f=>new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{const i=new Image();i.onerror=no;i.onload=()=>{const S=128,c=document.createElement("canvas");c.width=c.height=S;const k=Math.max(S/i.width,S/i.height),w=i.width*k,h=i.height*k;c.getContext("2d").drawImage(i,(S-w)/2,(S-h)/2,w,h);ok(c.toDataURL("image/jpeg",0.7))};i.src=r.result};r.readAsDataURL(f)});
 fi.onchange=async()=>{const f=fi.files[0];fi.value="";if(!f||!me)return;
@@ -96,6 +113,97 @@ function notify(m){const s=U.find(x=>x.id==m.from),n=(s&&s.name)||"New message";
  else if("Notification" in window&&Notification.permission=="granted"){try{new Notification(n,{body:m.text,icon:s&&s.photo||undefined,tag:m.from})}catch(x){}}}
 function checkNew(){if(first)return;recv.forEach(m=>{const k=m.from+"_"+m.ts;if(!seen.has(k)){seen.add(k);notify(m)}})}
 function askPerm(){if("Notification" in window&&Notification.permission=="default")Notification.requestPermission()}
+
+/* ---------- CALLS ---------- */
+const ICE={iceServers:[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}]};
+const cu=el("div","hide");cu.id="cu";
+const rv=el("video");rv.id="rv";rv.autoplay=true;rv.playsInline=true;
+const lv=el("video");lv.id="lv";lv.autoplay=true;lv.playsInline=true;lv.muted=true;
+const cav=el("div");cav.id="cav";
+const cn=el("div");cn.id="cn";
+const cs=el("div");cs.id="cs";
+const cb=el("div");cb.id="cb";
+const mk=(t,c)=>el("button","cbn "+(c||""),t);
+const bd=mk("📵","red"),ba=mk("📞","grn"),bm=mk("🎤"),bc=mk("📷"),be=mk("📵","red");
+cb.append(bd,ba,bm,bc,be);
+cu.append(rv,lv,cav,cn,cs,cb);document.body.appendChild(cu);
+const setSt=t=>{cs.textContent=t};
+function stopRing(){clearInterval(ringT);ringT=null}
+function startRing(){stopRing();beep();ringT=setInterval(beep,1600)}
+function btns(inc,video){bd.classList.toggle("hide",!inc);ba.classList.toggle("hide",!inc);bm.classList.toggle("hide",inc);be.classList.toggle("hide",inc);bc.classList.toggle("hide",inc||!video);
+ bm.textContent="🎤";bm.classList.remove("off");bc.textContent="📷";bc.classList.remove("off")}
+function ui(u,video,st){cn.textContent=u.name||"";cav.replaceChildren(av(u.name||"?",u.photo));cu.className=video?"vid":"aud";setSt(st)}
+function startTick(){clearInterval(tickT);const t0=Date.now();cu.classList.add("live");
+ const f=()=>{const s=Math.floor((Date.now()-t0)/1000);setSt(String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"))};f();tickT=setInterval(f,1000)}
+function endCall(write,msg){const c=call;call=null;stopRing();clearInterval(tickT);
+ if(c){clearTimeout(c.tm);c.subs.forEach(f=>f());
+  if(write)updateDoc(doc(db,"calls",c.id),{status:"ended"}).catch(()=>{});
+  try{c.pc&&c.pc.close()}catch(x){}
+  if(c.stream)c.stream.getTracks().forEach(t=>t.stop())}
+ rv.srcObject=null;lv.srcObject=null;cu.className="hide";if(msg)toast(msg)}
+async function media(video){
+ if(!navigator.mediaDevices||!window.RTCPeerConnection){toast("Calls are not supported on this browser");return null}
+ try{return await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:"user"}:false})}
+ catch(x){toast(video?"Allow camera and microphone":"Allow microphone");return null}}
+function makePC(id,toId,stream){
+ const pc=new RTCPeerConnection(ICE);
+ stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+ pc.ontrack=e=>{rv.srcObject=e.streams[0];rv.play().catch(()=>{})};
+ pc.onicecandidate=e=>{if(e.candidate)addDoc(collection(db,"cands"),{call:id,from:me.uid,to:toId,c:JSON.stringify(e.candidate.toJSON())}).catch(()=>{})};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;
+  if(s=="connected"){stopRing();startTick()}
+  else if(s=="failed"){toast("Could not connect. Try Wi-Fi or another network");endCall(true)}};
+ return pc}
+function listenC(c){const pend=[];
+ const add=async d=>{try{await c.pc.addIceCandidate(JSON.parse(d))}catch(x){}};
+ c.flush=()=>{while(pend.length)add(pend.shift())};
+ c.subs.push(onSnapshot(query(collection(db,"cands"),where("to","==",me.uid),where("call","==",c.id)),s=>{
+  s.docChanges().forEach(ch=>{if(ch.type!="added")return;const d=ch.doc.data().c;if(c.pc&&c.pc.remoteDescription)add(d);else pend.push(d)})},err))}
+async function startCall(video){
+ if(!peer||call||!me)return;
+ const stream=await media(video);if(!stream)return;
+ if(call){stream.getTracks().forEach(t=>t.stop());return}
+ const ref=doc(collection(db,"calls")),c={id:ref.id,peer,video,stream,subs:[]};call=c;
+ lv.srcObject=stream;ui(peer,video,"Calling…");btns(false,video);startRing();
+ try{
+  c.pc=makePC(c.id,peer.id,stream);listenC(c);
+  const o=await c.pc.createOffer();await c.pc.setLocalDescription(o);
+  await setDoc(ref,{from:me.uid,to:peer.id,video:!!video,offer:{type:o.type,sdp:o.sdp},status:"ringing",ts:Date.now()});
+  c.subs.push(onSnapshot(ref,async s=>{const d=s.data();if(!d||call!==c)return;
+   if(d.status=="answered"&&d.answer&&!c.pc.remoteDescription){setSt("Connecting…");stopRing();await c.pc.setRemoteDescription(d.answer);c.flush()}
+   else if(d.status=="rejected")endCall(false,"Call declined");
+   else if(d.status=="busy")endCall(false,"User is busy");
+   else if(d.status=="ended"||d.status=="missed")endCall(false,"Call ended")},err));
+  c.tm=setTimeout(()=>{if(call===c&&!c.pc.remoteDescription){updateDoc(ref,{status:"missed"}).catch(()=>{});endCall(false,"No answer")}},45000)
+ }catch(x){err(x);endCall(false)}}
+function ring(id,d){const u=U.find(x=>x.id==d.from)||{id:d.from,name:"Someone"};
+ const c={id,peer:u,video:!!d.video,offer:d.offer,inc:true,subs:[]};call=c;
+ ui(u,c.video,"Incoming "+(c.video?"video":"audio")+" call");btns(true,c.video);startRing();
+ if(navigator.vibrate)navigator.vibrate([300,150,300]);
+ if(document.visibilityState!="visible"&&"Notification" in window&&Notification.permission=="granted"){try{new Notification(u.name||"Call",{body:"Incoming call",tag:"call"})}catch(x){}}
+ c.tm=setTimeout(()=>{if(call===c&&!c.pc)endCall(false)},45000)}
+ba.onclick=async()=>{const c=call;if(!c||!c.inc||c.pc)return;
+ stopRing();setSt("Connecting…");
+ const stream=await media(c.video);
+ if(call!==c){if(stream)stream.getTracks().forEach(t=>t.stop());return}
+ if(!stream){updateDoc(doc(db,"calls",c.id),{status:"rejected"}).catch(()=>{});endCall(false);return}
+ c.stream=stream;lv.srcObject=stream;btns(false,c.video);clearTimeout(c.tm);
+ try{
+  c.pc=makePC(c.id,c.peer.id,stream);listenC(c);
+  await c.pc.setRemoteDescription(c.offer);
+  const a=await c.pc.createAnswer();await c.pc.setLocalDescription(a);
+  await updateDoc(doc(db,"calls",c.id),{answer:{type:a.type,sdp:a.sdp},status:"answered"});
+ }catch(x){err(x);endCall(true)}};
+bd.onclick=()=>{const c=call;if(!c)return;updateDoc(doc(db,"calls",c.id),{status:"rejected"}).catch(()=>{});endCall(false)};
+be.onclick=()=>endCall(true);
+bm.onclick=()=>{const t=call&&call.stream&&call.stream.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;bm.textContent=t.enabled?"🎤":"🔇";bm.classList.toggle("off",!t.enabled)};
+bc.onclick=()=>{const t=call&&call.stream&&call.stream.getVideoTracks()[0];if(!t)return;t.enabled=!t.enabled;bc.textContent=t.enabled?"📷":"🚫";bc.classList.toggle("off",!t.enabled)};
+const bca=el("button","ic","📞"),bcv=el("button","ic","🎥");
+bca.setAttribute("aria-label","Audio call");bcv.setAttribute("aria-label","Video call");
+bca.onclick=()=>startCall(false);bcv.onclick=()=>startCall(true);
+$("hn").after(bca,bcv);
+/* ---------- END CALLS ---------- */
+
 $("sw").onclick=()=>{mode=mode=="login"?"signup":"login";const s=mode=="signup";$("at").textContent=s?"Create account":"Log in";$("go").textContent=s?"Sign up":"Log in";$("nm").classList.toggle("hide",!s);$("sw").textContent=s?"Have an account? Log in":"New here? Create an account"};
 $("go").onclick=async()=>{const e=$("em").value.trim(),p=$("pw").value,n=$("nm").value.trim();
  askPerm();
@@ -103,13 +211,22 @@ $("go").onclick=async()=>{const e=$("em").value.trim(),p=$("pw").value,n=$("nm")
  try{if(mode=="signup"){if(!n){toast("Enter your name");return}const c=await createUserWithEmailAndPassword(auth,e,p);await setDoc(doc(db,"users",c.user.uid),{name:n,email:e})}
  else await signInWithEmailAndPassword(auth,e,p)}catch(x){err(x)}};
 $("out").onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[];peer=null;me=u;seen=new Set();first=true;
+onAuthStateChanged(auth,u=>{endCall(false);unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[];peer=null;me=u;seen=new Set();first=true;
  $("auth").classList.toggle("hide",!!u);$("home").classList.toggle("hide",!u);$("chat").classList.add("hide");
  if(!u)return;
  askPerm();
  unsubs.push(onSnapshot(collection(db,"users"),s=>{U=s.docs.map(d=>({id:d.id,...d.data()}));render()},err));
  unsubs.push(onSnapshot(query(collection(db,"messages"),where("from","==",u.uid)),s=>{sent=s.docs.map(d=>d.data());render()},err));
- unsubs.push(onSnapshot(query(collection(db,"messages"),where("to","==",u.uid)),s=>{recv=s.docs.map(d=>d.data());if(first){recv.forEach(m=>seen.add(m.from+"_"+m.ts));first=false}else checkNew();render()},err))});
+ unsubs.push(onSnapshot(query(collection(db,"messages"),where("to","==",u.uid)),s=>{recv=s.docs.map(d=>d.data());if(first){recv.forEach(m=>seen.add(m.from+"_"+m.ts));first=false}else checkNew();render()},err));
+ unsubs.push(onSnapshot(query(collection(db,"calls"),where("to","==",u.uid)),s=>{s.docChanges().forEach(ch=>{
+  if(ch.type=="removed")return;const d=ch.doc.data(),id=ch.doc.id;
+  if(d.status=="ringing"&&Date.now()-d.ts<45000){
+   if(call&&call.id==id)return;
+   if(call){updateDoc(ch.doc.ref,{status:"busy"}).catch(()=>{});return}
+   ring(id,d)}
+  else if(call&&call.id==id){
+   if(call.inc&&!call.pc)endCall(false,"Missed call");
+   else if(d.status=="ended")endCall(false,"Call ended")}})},err))});
 function render(){peer?drawChat():drawList()}
 function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");mine();const L=$("list");L.innerHTML="";const q=$("q").value.toLowerCase();
  const P=U.filter(u=>me&&u.id!=me.uid&&(u.name||"").toLowerCase().includes(q));
