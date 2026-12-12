@@ -1,12 +1,104 @@
+
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>আমার প্রথম অ্যাপ</title>
+<meta charset="utf-8">
+<title>Kotha Chat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f4fb;--surf:#fff;--ink:#16182b;--mute:#62668a;--acc:#4f46e5;--acc2:#ffb703;--line:#dcdef2;--out:#e3e1ff;--tick:#2a9df4}
+@media (prefers-color-scheme:dark){:root{--bg:#10121f;--surf:#1a1d33;--ink:#eceefc;--mute:#9a9fcb;--acc:#8c86ff;--line:#2b2f52;--out:#2f2c6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Noto Sans Bengali","Segoe UI",system-ui,sans-serif}
+#app{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.hide{display:none!important}
+.logo{font-size:30px;font-weight:900;color:var(--acc)}
+#login{padding:64px 24px;text-align:center}#login p{color:var(--mute)}
+input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:2px solid var(--line);background:var(--surf);color:var(--ink);font:inherit}
+.btn{padding:13px 20px;border-radius:12px;background:var(--acc);color:#fff;font-weight:800;width:100%;margin-top:10px}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--surf);border-bottom:2px solid var(--line)}
+.bar h1{margin:0;font-size:22px;flex:1}.ic{font-size:22px;padding:4px 8px}
+.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;flex:none;position:relative}
+.av.on::after{content:"";position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid var(--surf)}
+#list{flex:1;overflow:auto}.srch{padding:10px 16px}.srch input{margin:0}
+.row{display:flex;gap:12px;align-items:center;padding:12px 16px;width:100%;text-align:left;border-bottom:1px solid var(--line)}
+.row .mid{flex:1;min-width:0}.row .mid b{display:block}.row .mid span{display:block;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rt{text-align:right;font-size:12px;color:var(--mute)}.badge{display:inline-block;min-width:22px;padding:1px 7px;border-radius:99px;background:var(--acc);color:#fff;font-weight:800;margin-top:4px}
+#chat{flex:1;display:flex;flex-direction:column;min-height:0}
+#msgs{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:78%;padding:8px 12px;border-radius:16px;background:var(--surf);align-self:flex-start;word-break:break-word}
+.m.me{align-self:flex-end;background:var(--out)}.m small{display:block;color:var(--mute);font-size:11px;text-align:right}.m .who{font-weight:800;font-size:13px;color:var(--acc)}
+.rd{color:var(--tick)}
+.comp{display:flex;gap:8px;padding:10px 12px;background:var(--surf);border-top:2px solid var(--line);align-items:center}.comp input{margin:0}
+.send{width:46px;height:46px;border-radius:50%;background:var(--acc);color:#fff;font-size:20px;flex:none}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:30;font-weight:700}
+</style>
 </head>
 <body>
-  <h1>হ্যালো, আমি আমার প্রথম পেজ বানিয়েছি!</h1>
-  <button onclick="alert('কাজ করছে 🎉')">চাপ দাও</button>
+<div id="app">
+<section id="login">
+  <div class="logo">Kotha</div>
+  <h2 id="lt">Enter your phone number</h2><p id="lp">We’ll send a 4-digit code. In this demo any code works.</p>
+  <input id="f1" inputmode="tel" placeholder="Phone number" aria-label="Phone number">
+  <button class="btn" id="go">Send code</button>
+  <div class="note">Practice build. Chats stay in this browser tab and replies are simulated.</div>
+</section>
+<section id="home" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
+  <div class="bar"><h1>Kotha</h1><button class="ic" id="newc" aria-label="New chat">✏️</button></div>
+  <div class="srch"><input id="q" placeholder="Search chats" aria-label="Search chats"></div>
+  <div id="list"></div>
+</section>
+<section id="chat" class="hide">
+  <div class="bar"><button class="ic" id="back" aria-label="Back">←</button><div id="hav"></div><div style="flex:1"><b id="hn"></b><div id="hs" style="font-size:13px;color:var(--mute)"></div></div></div>
+  <div id="msgs"></div>
+  <div class="comp"><button class="ic" id="att" aria-label="Attach photo">📎</button><input id="mi" placeholder="Message" aria-label="Message"><button class="send" id="sd" aria-label="Send">➤</button></div>
+</section>
+</div>
+<div id="toast" class="hide" role="status"></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var COL=["#4f46e5","#e11d74","#0891b2","#d97706","#16a34a","#9333ea"];
+var CH=[{id:1,n:"Nila",on:1,un:2,m:[{f:"Nila",t:"Assignment-টা শেষ হয়েছে?",tm:"10:02"}]},
+{id:2,n:"Rafi",on:0,un:0,m:[{f:"me",t:"Tomorrow 10am works for me",tm:"Yesterday",s:3}]},
+{id:3,n:"Study Group",g:1,on:1,un:3,mem:["Tania","Sabbir","Mim"],m:[{f:"Tania",t:"Class notes are uploaded 📚",tm:"09:40"}]},
+{id:4,n:"Tania",on:1,un:0,m:[]}];
+var MORE=["Sabbir","Mim","Arif"],R=["ঠিক আছে 👍","Okay, sounds good","একটু পরে বলছি","Haha 😄","Got it, thanks!","Can we talk later?","দারুণ!"];
+var S={cur:null};
+function col(n){var s=0;for(var i=0;i<n.length;i++)s+=n.charCodeAt(i);return COL[s%COL.length]}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function av(n,on,g){var a=el("div","av"+(on?" on":""),g?"👥":n.charAt(0).toUpperCase());a.style.background=col(n);return a}
+function toast(m){var t=$("toast");t.textContent=m;t.classList.remove("hide");clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.add("hide")},1700)}
+function now(){return new Date().toTimeString().slice(0,5)}
+function tick(s){return s==1?"✓":"✓✓"}
+var step=1;
+$("go").onclick=function(){var v=$("f1").value.trim();
+ if(step==1){if(v.length<6){toast("Enter a valid phone number");return}step=2;$("lt").textContent="Enter the code";$("lp").textContent="Type any 4 digits for this demo.";$("f1").value="";$("f1").placeholder="4-digit code";$("go").textContent="Verify"}
+ else{if(v.length!=4){toast("Enter 4 digits");return}$("login").classList.add("hide");$("home").classList.remove("hide");list()}};
+function last(c){var m=c.m[c.m.length-1];return m?(m.f=="me"?"You: ":c.g?m.f+": ":"")+m.t:"Say hello 👋"}
+function list(){S.cur=null;$("chat").classList.add("hide");$("home").classList.remove("hide");var L=$("list");L.innerHTML="";var q=$("q").value.toLowerCase();
+ CH.filter(function(c){return c.n.toLowerCase().indexOf(q)>-1}).forEach(function(c){var b=el("button","row");b.appendChild(av(c.n,c.on,c.g));
+  var mid=el("div","mid");mid.appendChild(el("b",0,c.n));mid.appendChild(el("span",0,c.ty?"typing…":last(c)));b.appendChild(mid);
+  var rt=el("div","rt");var m=c.m[c.m.length-1];rt.appendChild(el("div",0,m?m.tm:""));if(c.un)rt.appendChild(el("span","badge",c.un));b.appendChild(rt);
+  b.onclick=function(){open(c)};L.appendChild(b)});
+ if(!L.children.length)L.appendChild(el("p","note","No chats found."))}
+$("q").oninput=list;
+$("newc").onclick=function(){var n=MORE.shift();if(!n){toast("No more contacts in this demo");return}CH.unshift({id:Date.now(),n:n,on:1,un:0,m:[]});list();toast("Chat with "+n+" started")};
+function open(c){S.cur=c.id;c.un=0;$("home").classList.add("hide");$("chat").classList.remove("hide");$("hn").textContent=c.n;$("hav").replaceChildren(av(c.n,c.on,c.g));draw(c);$("mi").focus()}
+function draw(c){if(S.cur!=c.id)return;$("hs").textContent=c.ty?(c.g?c.ty+" is typing…":"typing…"):(c.g?c.mem.join(", ")+", You":c.on?"online":"last seen recently");
+ var M=$("msgs");M.innerHTML="";c.m.forEach(function(m){var d=el("div","m"+(m.f=="me"?" me":""));if(c.g&&m.f!="me")d.appendChild(el("div","who",m.f));d.appendChild(document.createTextNode(m.t));
+  var s=el("small",0,m.tm+(m.f=="me"?" ":""));if(m.f=="me"){var k=el("span",m.s==3?"rd":"",tick(m.s));s.appendChild(k)}d.appendChild(s);M.appendChild(d)});M.scrollTop=M.scrollHeight}
+function cur(){return CH.filter(function(c){return c.id==S.cur})[0]}
+function send(t){var c=cur();if(!c||!t)return;var m={f:"me",t:t,tm:now(),s:1};c.m.push(m);draw(c);
+ setTimeout(function(){m.s=2;draw(c)},700);
+ var who=c.g?c.mem[Math.floor(Math.random()*c.mem.length)]:c.n;
+ setTimeout(function(){c.ty=who;draw(c)},1200);
+ setTimeout(function(){c.ty=0;c.m.forEach(function(x){if(x.f=="me")x.s=3});c.m.push({f:who,t:R[Math.floor(Math.random()*R.length)],tm:now()});if(S.cur!=c.id)c.un++;draw(c)},2800)}
+function go(){var v=$("mi").value.trim();if(!v)return;$("mi").value="";send(v)}
+$("sd").onclick=go;$("mi").onkeydown=function(e){if(e.key=="Enter")go()};
+$("att").onclick=function(){send("📷 Photo")};
+$("back").onclick=list;
+</script>
 </body>
 </html>
