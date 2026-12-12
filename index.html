@@ -58,7 +58,7 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:2px solid v
 </section>
 </div>
 <div id="toast" class="hide" role="status"></div>
-<script type="module">
+ <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,addDoc,doc,setDoc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -69,13 +69,21 @@ const COL=["#4f46e5","#e11d74","#0891b2","#d97706","#16a34a","#9333ea"];
 let me=null,U=[],sent=[],recv=[],peer=null,unsubs=[],mode="login";
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const col=n=>{let s=0;for(const ch of n)s+=ch.charCodeAt(0);return COL[s%COL.length]};
-const av=n=>{const a=el("div","av",n.charAt(0).toUpperCase());a.style.background=col(n);return a};
+const av=(n,p)=>{const a=el("div","av");a.style.background=col(n);if(p){const i=el("img");i.src=p;i.alt="";a.appendChild(i)}else a.textContent=n.charAt(0).toUpperCase();return a};
 const tm=t=>new Date(t).toTimeString().slice(0,5);
 const toast=m=>{const t=$("toast");t.textContent=m;t.classList.remove("hide");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add("hide"),2800)};
 const ERR={"auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"This email is already used","auth/weak-password":"Password needs 6 or more characters","auth/invalid-email":"Enter a valid email","auth/operation-not-allowed":"Turn on Email/Password in Firebase Authentication","permission-denied":"Permission denied. Check Firestore rules"};
 const err=e=>toast(ERR[e.code]||e.code||"Something went wrong");
 const all=()=>sent.concat(recv).sort((a,b)=>a.ts-b.ts);
 const pair=id=>all().filter(m=>m.from==id||m.to==id);
+document.head.appendChild(el("style",0,".av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}#mine{padding:0;flex:none}#mine .av{width:38px;height:38px;font-size:16px}"));
+const fi=el("input");fi.type="file";fi.accept="image/*";fi.className="hide";document.body.appendChild(fi);
+const shrink=f=>new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{const i=new Image();i.onerror=no;i.onload=()=>{const S=128,c=document.createElement("canvas");c.width=c.height=S;const k=Math.max(S/i.width,S/i.height),w=i.width*k,h=i.height*k;c.getContext("2d").drawImage(i,(S-w)/2,(S-h)/2,w,h);ok(c.toDataURL("image/jpeg",0.7))};i.src=r.result};r.readAsDataURL(f)});
+fi.onchange=async()=>{const f=fi.files[0];fi.value="";if(!f||!me)return;
+ try{const p=await shrink(f);await setDoc(doc(db,"users",me.uid),{photo:p},{merge:true});toast("Photo updated")}catch(x){err(x)}};
+function mine(){if(!me)return;let b=$("mine");
+ if(!b){b=el("button","ic");b.id="mine";b.setAttribute("aria-label","Change photo");b.onclick=()=>fi.click();$("out").before(b)}
+ const m=U.find(x=>x.id==me.uid);b.replaceChildren(av((m&&m.name)||"?",m&&m.photo))}
 $("sw").onclick=()=>{mode=mode=="login"?"signup":"login";const s=mode=="signup";$("at").textContent=s?"Create account":"Log in";$("go").textContent=s?"Sign up":"Log in";$("nm").classList.toggle("hide",!s);$("sw").textContent=s?"Have an account? Log in":"New here? Create an account"};
 $("go").onclick=async()=>{const e=$("em").value.trim(),p=$("pw").value,n=$("nm").value.trim();
  if(!e||!p){toast("Enter email and password");return}
@@ -89,12 +97,12 @@ onAuthStateChanged(auth,u=>{unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[
  unsubs.push(onSnapshot(query(collection(db,"messages"),where("from","==",u.uid)),s=>{sent=s.docs.map(d=>d.data());render()},err));
  unsubs.push(onSnapshot(query(collection(db,"messages"),where("to","==",u.uid)),s=>{recv=s.docs.map(d=>d.data());render()},err))});
 function render(){peer?drawChat():drawList()}
-function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");const L=$("list");L.innerHTML="";const q=$("q").value.toLowerCase();
+function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");mine();const L=$("list");L.innerHTML="";const q=$("q").value.toLowerCase();
  const P=U.filter(u=>me&&u.id!=me.uid&&(u.name||"").toLowerCase().includes(q));
  if(!P.length){L.appendChild(el("p","empty",U.length<2?"No one else has joined yet. Ask a friend to sign up with the same link.":"No matches."));return}
- P.forEach(u=>{const ms=pair(u.id),l=ms[ms.length-1];const b=el("button","row");b.appendChild(av(u.name||"?"));
+ P.forEach(u=>{const ms=pair(u.id),l=ms[ms.length-1];const b=el("button","row");b.appendChild(av(u.name||"?",u.photo));
   const mid=el("div","mid");mid.appendChild(el("b",0,u.name));mid.appendChild(el("span",0,l?(l.from==me.uid?"You: ":"")+l.text:"Say hello 👋"));b.appendChild(mid);
-  b.appendChild(el("div","rt",l?tm(l.ts):""));b.onclick=()=>{peer=u;$("home").classList.add("hide");$("chat").classList.remove("hide");$("hn").textContent=u.name;$("hav").replaceChildren(av(u.name));drawChat();$("mi").focus()};L.appendChild(b)})}
+  b.appendChild(el("div","rt",l?tm(l.ts):""));b.onclick=()=>{peer=u;$("home").classList.add("hide");$("chat").classList.remove("hide");$("hn").textContent=u.name;$("hav").replaceChildren(av(u.name||"?",u.photo));drawChat();$("mi").focus()};L.appendChild(b)})}
 $("q").oninput=drawList;
 function drawChat(){if(!peer)return;const M=$("msgs");M.innerHTML="";
  pair(peer.id).forEach(m=>{const d=el("div","m"+(m.from==me.uid?" me":""));d.appendChild(document.createTextNode(m.text));d.appendChild(el("small",0,tm(m.ts)));M.appendChild(d)});M.scrollTop=M.scrollHeight}
