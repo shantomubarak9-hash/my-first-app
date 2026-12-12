@@ -66,7 +66,7 @@ const app=initializeApp({apiKey:"AIzaSyApgYXt8Ilmc4nB38ahA7TQKP_e9cRNolA",authDo
 const auth=getAuth(app),db=getFirestore(app);
 const $=i=>document.getElementById(i);
 const COL=["#4f46e5","#e11d74","#0891b2","#d97706","#16a34a","#9333ea"];
-let me=null,U=[],sent=[],recv=[],peer=null,unsubs=[],mode="login";
+let me=null,U=[],sent=[],recv=[],peer=null,unsubs=[],mode="login",seen=new Set(),first=true;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const col=n=>{let s=0;for(const ch of n)s+=ch.charCodeAt(0);return COL[s%COL.length]};
 const av=(n,p)=>{const a=el("div","av");a.style.background=col(n);if(p){const i=el("img");i.src=p;i.alt="";a.appendChild(i)}else a.textContent=n.charAt(0).toUpperCase();return a};
@@ -84,18 +84,29 @@ fi.onchange=async()=>{const f=fi.files[0];fi.value="";if(!f||!me)return;
 function mine(){if(!me)return;let b=$("mine");
  if(!b){b=el("button","ic");b.id="mine";b.setAttribute("aria-label","Change photo");b.onclick=()=>fi.click();$("out").before(b)}
  const m=U.find(x=>x.id==me.uid);b.replaceChildren(av((m&&m.name)||"?",m&&m.photo))}
+function beep(){try{const A=new (window.AudioContext||window.webkitAudioContext)(),o=A.createOscillator(),g=A.createGain();o.connect(g);g.connect(A.destination);o.frequency.value=880;g.gain.value=0.08;o.start();setTimeout(()=>{o.stop();A.close()},160)}catch(x){}}
+function notify(m){const s=U.find(x=>x.id==m.from),n=(s&&s.name)||"New message";
+ const viewing=document.visibilityState=="visible"&&peer&&peer.id==m.from;
+ if(viewing)return;
+ beep();if(navigator.vibrate)navigator.vibrate(200);
+ if(document.visibilityState=="visible")toast(n+": "+m.text);
+ else if("Notification" in window&&Notification.permission=="granted"){try{new Notification(n,{body:m.text,icon:s&&s.photo||undefined,tag:m.from})}catch(x){}}}
+function checkNew(){if(first)return;recv.forEach(m=>{const k=m.from+"_"+m.ts;if(!seen.has(k)){seen.add(k);notify(m)}})}
+function askPerm(){if("Notification" in window&&Notification.permission=="default")Notification.requestPermission()}
 $("sw").onclick=()=>{mode=mode=="login"?"signup":"login";const s=mode=="signup";$("at").textContent=s?"Create account":"Log in";$("go").textContent=s?"Sign up":"Log in";$("nm").classList.toggle("hide",!s);$("sw").textContent=s?"Have an account? Log in":"New here? Create an account"};
 $("go").onclick=async()=>{const e=$("em").value.trim(),p=$("pw").value,n=$("nm").value.trim();
+ askPerm();
  if(!e||!p){toast("Enter email and password");return}
  try{if(mode=="signup"){if(!n){toast("Enter your name");return}const c=await createUserWithEmailAndPassword(auth,e,p);await setDoc(doc(db,"users",c.user.uid),{name:n,email:e})}
  else await signInWithEmailAndPassword(auth,e,p)}catch(x){err(x)}};
 $("out").onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[];peer=null;me=u;
+onAuthStateChanged(auth,u=>{unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[];peer=null;me=u;seen=new Set();first=true;
  $("auth").classList.toggle("hide",!!u);$("home").classList.toggle("hide",!u);$("chat").classList.add("hide");
  if(!u)return;
+ askPerm();
  unsubs.push(onSnapshot(collection(db,"users"),s=>{U=s.docs.map(d=>({id:d.id,...d.data()}));render()},err));
  unsubs.push(onSnapshot(query(collection(db,"messages"),where("from","==",u.uid)),s=>{sent=s.docs.map(d=>d.data());render()},err));
- unsubs.push(onSnapshot(query(collection(db,"messages"),where("to","==",u.uid)),s=>{recv=s.docs.map(d=>d.data());render()},err))});
+ unsubs.push(onSnapshot(query(collection(db,"messages"),where("to","==",u.uid)),s=>{recv=s.docs.map(d=>d.data());if(first){recv.forEach(m=>seen.add(m.from+"_"+m.ts));first=false}else checkNew();render()},err))});
 function render(){peer?drawChat():drawList()}
 function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");mine();const L=$("list");L.innerHTML="";const q=$("q").value.toLowerCase();
  const P=U.filter(u=>me&&u.id!=me.uid&&(u.name||"").toLowerCase().includes(q));
