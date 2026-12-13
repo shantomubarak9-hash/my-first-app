@@ -362,7 +362,7 @@ $("go").onclick=async()=>{const e=$("em").value.trim(),p=$("pw").value,n=$("nm")
  askPerm();
  if(!e||!p){toast("Enter email and password");return}
  try{if(mode=="signup"){if(!n){toast("Enter your name");return}const c=await createUserWithEmailAndPassword(auth,e,p);await setDoc(doc(db,"users",c.user.uid),{name:n,email:e})}
- else await signInWithEmailAndPassword(auth,e,p)}catch(x){err(x)}};
+  else{toast("Logging in...");await signInWithEmailAndPassword(auth,e,p);toast("Signed in OK")}}catch(x){toast("ERR: "+(x.code||x.message))}};
   $("forgot").onclick=async()=>{
  const email=$("em").value.trim();
  if(!email){
