@@ -7,33 +7,39 @@
 <link rel="manifest" href="manifest.json">
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
 
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <style>
 :root{--bg:#f3f4fb;--surf:#fff;--ink:#16182b;--mute:#62668a;--acc:#4f46e5;--line:#dcdef2;--out:#e3e1ff}
 @media (prefers-color-scheme:dark){:root{--bg:#10121f;--surf:#1a1d33;--ink:#eceefc;--mute:#9a9fcb;--acc:#8c86ff;--line:#2b2f52;--out:#2f2c6b}}
 *{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Noto Sans Bengali","Segoe UI",system-ui,sans-serif}
-#app{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
+/* App is pinned to the screen. Height follows the visible area (keyboard aware) */
+#app{position:fixed;top:0;left:0;right:0;margin:0 auto;width:100%;max-width:480px;height:100vh;height:100dvh;height:var(--vh,100dvh);display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .hide{display:none!important}
 .logo{font-size:30px;font-weight:900;color:var(--acc)}
-#auth{padding:56px 24px;text-align:center}#auth p{color:var(--mute)}
+#auth{padding:56px 24px;text-align:center;overflow:auto}#auth p{color:var(--mute)}
 input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:2px solid var(--line);background:var(--surf);color:var(--ink);font:inherit}
 .btn{padding:13px 20px;border-radius:12px;background:var(--acc);color:#fff;font-weight:800;width:100%;margin-top:10px}
 .lnk{color:var(--acc);font-weight:700;margin-top:14px}
-.bar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--surf);border-bottom:2px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--surf);border-bottom:2px solid var(--line);flex:none}
 .bar h1{margin:0;font-size:22px;flex:1}.ic{font-size:20px;padding:4px 8px}
 .av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;flex:none}
-#list{flex:1;overflow:auto}.srch{padding:10px 16px}.srch input{margin:0}
+#list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.srch{padding:10px 16px;flex:none}.srch input{margin:0}
 .row{display:flex;gap:12px;align-items:center;padding:12px 16px;width:100%;text-align:left;border-bottom:1px solid var(--line)}
 .row .mid{flex:1;min-width:0}.row .mid b{display:block}.row .mid span{display:block;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .rt{font-size:12px;color:var(--mute)}
 .empty{padding:24px 16px;color:var(--mute);text-align:center}
-#chat{flex:1;display:flex;flex-direction:column;min-height:0}
-#msgs{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+
+/* ===== CHAT SCREEN: header fixed on top, message box fixed at bottom, only messages scroll ===== */
+#chat{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#chat .bar{flex:none}
+#msgs{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .m{max-width:78%;padding:8px 12px;border-radius:16px;background:var(--surf);align-self:flex-start;word-break:break-word}
 .m.me{align-self:flex-end;background:var(--out)}.m small{display:block;color:var(--mute);font-size:11px;text-align:right}
-.comp{display:flex;gap:8px;padding:10px 12px;background:var(--surf);border-top:2px solid var(--line);align-items:center}.comp input{margin:0}
+.comp{flex:none;display:flex;gap:8px;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:var(--surf);border-top:2px solid var(--line);align-items:center}.comp input{margin:0;flex:1;min-width:0;width:auto}
 .send{width:46px;height:46px;border-radius:50%;background:var(--acc);color:#fff;font-size:20px;flex:none}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:30;font-weight:700;max-width:90%}
 
@@ -103,6 +109,7 @@ body{
 }
 
 #nav{
+ flex:none;
  display:flex;
  justify-content:space-around;
  align-items:center;
@@ -181,6 +188,23 @@ import {getFirestore,collection,addDoc,onSnapshot,query,where,doc,setDoc,updateD
 const app=initializeApp({apiKey:"AIzaSyApgYXt8Ilmc4nB38ahA7TQKP_e9cRNolA",authDomain:"kotha-chat-9b863.firebaseapp.com",projectId:"kotha-chat-9b863",storageBucket:"kotha-chat-9b863.firebasestorage.app",messagingSenderId:"547358931196",appId:"1:547358931196:web:a73aae8bfc0ece6ec27f79"});
 const auth=getAuth(app),db=getFirestore(app);
 const $=i=>document.getElementById(i);
+
+/* ---------- KEEP SCREEN FIXED (keyboard aware, like WhatsApp) ---------- */
+function fitScreen(){
+ const h=window.visualViewport?window.visualViewport.height:window.innerHeight;
+ document.documentElement.style.setProperty("--vh",h+"px");
+ window.scrollTo(0,0);
+ const M=$("msgs");
+ if(M&&!$("chat").classList.contains("hide"))M.scrollTop=M.scrollHeight;
+}
+fitScreen();
+window.addEventListener("resize",fitScreen);
+if(window.visualViewport){
+ window.visualViewport.addEventListener("resize",fitScreen);
+ window.visualViewport.addEventListener("scroll",()=>window.scrollTo(0,0));
+}
+/* ---------- END KEEP SCREEN FIXED ---------- */
+
   $("showPw").onclick=()=>{
  const p=$("pw");
  p.type=p.type==="password"?"text":"password";
@@ -377,7 +401,7 @@ $("go").onclick=async()=>{const e=$("em").value.trim(),p=$("pw").value,n=$("nm")
  }
 };
 $("out").onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{stopRec(false);endCall(false);unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[];peer=null;tab="chats";document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab=="chats"));$("ttl").textContent="Kotha";$("sr").classList.remove("hide");me=u;seen=new Set();first=true;
+onAuthStateChanged(auth,u=>{stopRec(false);endCall(false);unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[];peer=null;$("msgs").dataset.p="";tab="chats";document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab=="chats"));$("ttl").textContent="Kotha";$("sr").classList.remove("hide");me=u;seen=new Set();first=true;
  $("auth").classList.toggle("hide",!!u);$("home").classList.toggle("hide",!u);$("chat").classList.add("hide");
  if(!u)return;
  askPerm();
@@ -399,7 +423,7 @@ function drawList(){$("chat").classList.add("hide");$("home").classList.remove("
  if(!P.length){L.appendChild(el("p","empty",U.length<2?"No one else has joined yet. Ask a friend to sign up with the same link.":"No matches."));return}
  P.forEach(u=>{const ms=pair(u.id),l=ms[ms.length-1];const b=el("button","row");b.appendChild(av(u.name||"?",u.photo));
   const mid=el("div","mid");mid.appendChild(el("b",0,u.name));mid.appendChild(el("span",0,l?(l.from==me.uid?"You: ":"")+l.text:"Say hello 👋"));b.appendChild(mid);
-  b.appendChild(el("div","rt",l?tm(l.ts):""));b.onclick=()=>{peer=u;$("home").classList.add("hide");$("chat").classList.remove("hide");$("hn").textContent=u.name;$("hav").replaceChildren(av(u.name||"?",u.photo));drawChat();inp.focus()};L.appendChild(b)})}
+  b.appendChild(el("div","rt",l?tm(l.ts):""));b.onclick=()=>{peer=u;$("msgs").dataset.p="";$("home").classList.add("hide");$("chat").classList.remove("hide");$("hn").textContent=u.name;$("hav").replaceChildren(av(u.name||"?",u.photo));fitScreen();drawChat();inp.focus()};L.appendChild(b)})}
 document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
  tab=b.dataset.tab;
  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x==b));
@@ -408,7 +432,14 @@ document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
  drawList();
 });
 $("q").oninput=drawList;
-function drawChat(){if(!peer)return;const M=$("msgs");M.innerHTML="";
+function drawChat(){if(!peer)return;const M=$("msgs");
+ /* WhatsApp-like: stay at the bottom for new messages, but don't yank the view if the user scrolled up */
+ const newChat=M.dataset.p!=String(peer.id);
+ const prev=M.scrollTop;
+ const near=M.scrollHeight-M.scrollTop-M.clientHeight<120;
+ const stick=newChat||near;
+ M.dataset.p=String(peer.id);
+ M.innerHTML="";
  pair(peer.id).forEach(m=>{const d=el("div","m"+(m.from==me.uid?" me":""));
   if(m.audio){const a=el("audio");a.controls=true;a.preload="metadata";a.src=m.audio;d.appendChild(a)}
   else if(m.image){
@@ -417,14 +448,18 @@ function drawChat(){if(!peer)return;const M=$("msgs");M.innerHTML="";
  im.style.width="100%";
  im.style.maxWidth="220px";
  im.style.borderRadius="10px";
+ im.onload=()=>{if(stick)M.scrollTop=M.scrollHeight};
  d.appendChild(im);
 }
 else d.appendChild(document.createTextNode(m.text));
-  d.appendChild(el("small",0,tm(m.ts)+(m.audio&&m.dur?" · "+m.dur+"s":"")));M.appendChild(d)});M.scrollTop=M.scrollHeight}
-$("back").onclick=()=>{stopRec(false);peer=null;drawList()};
+  d.appendChild(el("small",0,tm(m.ts)+(m.audio&&m.dur?" · "+m.dur+"s":"")));M.appendChild(d)});
+ M.scrollTop=stick?M.scrollHeight:prev}
+$("back").onclick=()=>{stopRec(false);peer=null;$("msgs").dataset.p="";drawList()};
 async function send(){const t=inp.value.trim();if(!t||!peer)return;inp.value="";
- try{await addDoc(collection(db,"messages"),{from:me.uid,to:peer.id,text:t,ts:Date.now()})}catch(x){err(x)}}
+ try{await addDoc(collection(db,"messages"),{from:me.uid,to:peer.id,text:t,ts:Date.now()})}catch(x){err(x)}
+ inp.focus()}
 $("sd").onclick=send;inp.onkeydown=e=>{if(e.key=="Enter")send()};
+inp.addEventListener("focus",()=>{setTimeout(()=>{fitScreen();const M=$("msgs");M.scrollTop=M.scrollHeight},300)});
 
 /* ---------- PHOTO MESSAGES ---------- */
 $("picFile").addEventListener("change",async()=>{
