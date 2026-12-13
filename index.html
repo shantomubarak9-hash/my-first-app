@@ -127,7 +127,9 @@ body{
   <div class="bar"><button class="ic" id="back" aria-label="Back">←</button><div id="hav"></div><b id="hn" style="flex:1"></b></div>
   <div id="msgs"></div>
    <div class="comp">
-  <button id="picBtn" type="button">📷</button>
+  <button type="button" onclick="document.getElementById('picFile').click()">📷</button>
+
+<input id="picFile" type="file" accept="image/*" style="display:none">
   <input id="picFile" type="file" accept="image/*" hidden>
   <input id="mi" placeholder="Message" aria-label="Message">
   <button class="send" id="sd" aria-label="Send">➤</button>
