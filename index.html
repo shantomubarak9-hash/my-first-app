@@ -133,11 +133,16 @@ body{
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,setDoc,addDoc,onSnapshot,query,where,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
 import {getFirestore,collection,addDoc,onSnapshot,query,where,doc,setDoc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyApgYXt8Ilmc4nB38ahA7TQKP_e9cRNolA",authDomain:"kotha-chat-9b863.firebaseapp.com",projectId:"kotha-chat-9b863",storageBucket:"kotha-chat-9b863.firebasestorage.app",messagingSenderId:"547358931196",appId:"1:547358931196:web:a73aae8bfc0ece6ec27f79"});
 const auth=getAuth(app),db=getFirestore(app);
 const $=i=>document.getElementById(i);
+  $("showPw").onclick=()=>{
+ const p=$("pw");
+ p.type=p.type==="password"?"text":"password";
+ $("showPw").textContent=p.type==="password"?"👁 Show Password":"🙈 Hide Password";
+};
 const COL=["#4f46e5","#e11d74","#0891b2","#d97706","#16a34a","#9333ea"];
 let me=null,U=[],sent=[],recv=[],peer=null,unsubs=[],mode="login",seen=new Set(),first=true,call=null,ringT=null,tickT=null,rec=null;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
