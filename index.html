@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -86,6 +86,27 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:2px solid v
 .vbar{flex:1;height:6px;border-radius:3px;background:#0003;overflow:hidden;cursor:pointer;padding:0}
 .vfill{height:100%;width:0;background:#008f72}
 .vt{font-size:12px;color:var(--mute);min-width:34px;text-align:right}
+
+/* WhatsApp-style Updates and Communities */
+.status-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:#fff}
+.status-ring{width:58px;height:58px;border-radius:50%;padding:3px;border:3px solid #16a34a;display:grid;place-items:center;flex:none}
+.status-ring .av{width:46px;height:46px}
+.status-meta{flex:1;min-width:0}.status-meta b{display:block}.status-meta span{font-size:13px;color:var(--mute)}
+.section-label{padding:14px 16px 6px;color:var(--acc);font-size:13px;font-weight:800;text-transform:uppercase}
+.status-card,.group-card{display:flex;align-items:center;gap:12px;padding:13px 16px;width:100%;text-align:left;background:#fff;border-bottom:1px solid var(--line)}
+.status-thumb{width:52px;height:52px;border-radius:14px;background:#e5f4ef;display:grid;place-items:center;font-size:24px;overflow:hidden;flex:none}
+.status-thumb img{width:100%;height:100%;object-fit:cover}
+.status-card .meta,.group-card .meta{flex:1;min-width:0}.status-card b,.group-card b{display:block}.status-card small,.group-card small{color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-actions{display:flex;gap:8px;padding:12px 16px}.status-actions button,.community-actions button{background:var(--acc);color:white;border-radius:22px;padding:10px 15px;font-weight:700}
+.community-actions{padding:14px 16px;display:flex;gap:8px;flex-wrap:wrap}
+#featureOverlay{position:fixed;inset:0;background:#0008;z-index:70;display:flex;align-items:center;justify-content:center;padding:18px}
+#featureBox{background:#fff;color:#111;width:min(100%,440px);max-height:85dvh;border-radius:18px;display:flex;flex-direction:column;overflow:hidden}
+#featureBox header{padding:14px 16px;font-weight:800;display:flex;justify-content:space-between;border-bottom:1px solid #ddd}
+#featureContent{padding:14px;overflow:auto;white-space:pre-wrap;flex:1}
+#featureContent img{max-width:100%;max-height:55vh;object-fit:contain;border-radius:12px}
+#featureBox footer{padding:10px;display:flex;gap:8px;border-top:1px solid #ddd}
+#featureBox footer input{margin:0;flex:1;min-width:0}
+#featureBox footer button{background:var(--acc);color:white;padding:10px 14px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -151,7 +172,7 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:2px solid v
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-import {getFirestore,collection,addDoc,onSnapshot,query,where,doc,setDoc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,onSnapshot,query,where,doc,setDoc,updateDoc,arrayUnion} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyApgYXt8Ilmc4nB38ahA7TQKP_e9cRNolA",authDomain:"kotha-chat-9b863.firebaseapp.com",projectId:"kotha-chat-9b863",storageBucket:"kotha-chat-9b863.firebasestorage.app",messagingSenderId:"547358931196",appId:"1:547358931196:web:a73aae8bfc0ece6ec27f79"});
 const auth=getAuth(app),db=getFirestore(app);
 const $=i=>document.getElementById(i);
@@ -187,7 +208,7 @@ const toast=m=>{const t=$("toast");t.textContent=m;t.classList.remove("hide");cl
 const ERR={"auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"This email is already used","auth/weak-password":"Password needs 6 or more characters","auth/invalid-email":"Enter a valid email","auth/operation-not-allowed":"Turn on Email/Password in Firebase Authentication","permission-denied":"Permission denied. Check Firestore rules"};
 const err=e=>toast(ERR[e.code]||e.code||"Something went wrong");
 const soon=()=>toast("Coming soon");
-let callsIn=[],callsOut=[];const seenSent=new Set();
+let callsIn=[],callsOut=[],statuses=[],communities=[],groupUnsub=null,groupMsgs=[];const seenSent=new Set();
 
 /* ---------- LOCAL SETTINGS (saved on this phone) ---------- */
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(x){return d}};
@@ -442,7 +463,9 @@ onAuthStateChanged(auth,u=>{stopRec(false);endCall(false);closeMenu();unsubs.for
    ring(id,d)}
   else if(call&&call.id==id){
    if(call.inc&&!call.pc)endCall(false,"Missed call");
-   else if(d.status=="ended")endCall(false,"Call ended")}})},err))});
+   else if(d.status=="ended")endCall(false,"Call ended")}})},err));
+ unsubs.push(onSnapshot(collection(db,"statuses"),s=>{statuses=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.ts>Date.now()-86400000);if(scr=="home"&&tab=="updates")drawList()},err));
+ unsubs.push(onSnapshot(collection(db,"communities"),s=>{communities=s.docs.map(d=>({id:d.id,...d.data()}));if(scr=="home"&&tab=="communities")drawList()},err))});
 
 function render(){
  if(scr=="auth")return;
@@ -452,7 +475,8 @@ function render(){
 /* ---------- CHAT LIST ---------- */
 function drawList(){const L=$("list");L.innerHTML="";updateNav();
  if(tab=="calls"){drawCalls(L);return}
- if(tab!="chats"){L.appendChild(el("p","empty","Coming soon"));return}
+ if(tab=="updates"){drawUpdates(L);return}
+ if(tab=="communities"){drawCommunities(L);return}
  const q=$("q").value.toLowerCase();
  const P=U.filter(u=>me&&u.id!=me.uid&&(u.name||"").toLowerCase().includes(q));
  if(!P.length){L.appendChild(el("p","empty",U.length<2?"No one else has joined yet. Ask a friend to sign up with the same link.":"No matches."));return}
@@ -465,6 +489,48 @@ function drawList(){const L=$("list");L.innerHTML="";updateNav();
   const rt=el("div","rt"+(n?" u":""));rt.appendChild(el("span",0,l?tm(l.ts):""));
   if(n)rt.appendChild(el("span","cnt",n>99?"99+":String(n)));
   b.appendChild(rt);b.onclick=()=>openChat(u);L.appendChild(b)})}
+
+/* ---------- WHATSAPP-STYLE UPDATES ---------- */
+function featureModal(title,content,footer){
+ const old=$("featureOverlay");if(old)old.remove();
+ const ov=el("div");ov.id="featureOverlay";ov.onclick=e=>{if(e.target===ov)ov.remove()};
+ const box=el("div");box.id="featureBox";const h=el("header");h.append(el("span",0,title));const close=el("button","ic","✕");close.onclick=()=>ov.remove();h.appendChild(close);
+ const c=el("div");c.id="featureContent";if(content instanceof Node)c.appendChild(content);else c.textContent=content||"";
+ box.append(h,c);if(footer)box.appendChild(footer);ov.appendChild(box);document.body.appendChild(ov);return {ov,c,box};
+}
+function drawUpdates(L){
+ const mine=statuses.filter(x=>x.uid==me.uid).sort((a,b)=>b.ts-a.ts);
+ const other=statuses.filter(x=>x.uid!=me.uid).sort((a,b)=>b.ts-a.ts);
+ const top=el("div","status-head");const ring=el("div","status-ring");ring.appendChild(av(me.name||"You",me.photo));top.appendChild(ring);
+ const meta=el("div","status-meta");meta.append(el("b",0,"My status"),el("span",0,mine.length?"Tap to view your recent update":"Share a photo or text update"));top.appendChild(meta);
+ const plus=el("button","ic","＋");plus.onclick=createStatusMenu;top.appendChild(plus);top.onclick=()=>mine.length?viewStatus(mine[0]):createStatusMenu();L.appendChild(top);
+ L.appendChild(el("div","section-label","Recent updates"));
+ if(!other.length){L.appendChild(el("p","empty","No updates yet. When your contacts share a status, it will appear here."));return}
+ const used=new Set();other.forEach(st=>{if(used.has(st.uid))return;used.add(st.uid);const u=U.find(x=>x.id==st.uid)||{name:"Kotha user"};const b=el("button","status-card"),th=el("div","status-thumb");if(st.image){const im=el("img");im.src=st.image;th.appendChild(im)}else th.textContent="💬";
+ const m=el("div","meta");m.append(el("b",0,u.name||"Kotha user"),el("small",0,st.text||"Photo update"));b.append(th,m,el("small",0,tm(st.ts)));b.onclick=()=>viewStatus(st);L.appendChild(b)})
+}
+function createStatusMenu(){menu([["Text status",()=>createTextStatus()],["Photo status",()=>$("statusFile").click()]])}
+async function createTextStatus(){const textValue=prompt("Write a status (visible for 24 hours):");if(!textValue||!textValue.trim())return;try{await addDoc(collection(db,"statuses"),{uid:me.uid,name:(U.find(x=>x.id==me.uid)||{}).name||"You",text:textValue.trim().slice(0,700),ts:Date.now()});toast("Status shared for 24 hours")}catch(e){err(e)}}
+async function createPhotoStatus(file){if(!file||!file.type.startsWith("image/"))return;try{const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,900/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.55))};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(file)});if(data.length>700000){toast("Choose a smaller image");return}await addDoc(collection(db,"statuses"),{uid:me.uid,image:data,text:"",ts:Date.now()});toast("Photo status shared for 24 hours")}catch(e){err(e)}}
+ function viewStatus(st){const u=U.find(x=>x.id==st.uid)||{name:"Kotha user"};const content=el("div");content.appendChild(el("b",0,u.name||"Kotha user"));content.appendChild(el("p",0,new Date(st.ts).toLocaleString()));if(st.image){const im=el("img");im.src=st.image;content.appendChild(im)}if(st.text)content.appendChild(el("p",0,st.text));featureModal("Status",content)}
+const statusFile=el("input");statusFile.type="file";statusFile.accept="image/*";statusFile.className="hide";statusFile.id="statusFile";statusFile.onchange=()=>{const f=statusFile.files[0];statusFile.value="";createPhotoStatus(f)};document.body.appendChild(statusFile);
+/* ---------- WHATSAPP-STYLE COMMUNITIES / GROUP CHAT ---------- */
+function drawCommunities(L){
+ const actions=el("div","community-actions");const create=el("button",0,"＋ New community");create.onclick=createCommunity;actions.appendChild(create);L.appendChild(actions);
+ L.appendChild(el("div","section-label","Your communities"));const mine=communities.filter(c=>Array.isArray(c.members)&&c.members.includes(me.uid));
+ if(!mine.length)L.appendChild(el("p","empty","No communities yet. Create one and invite people."));
+ mine.forEach(c=>{const b=el("button","group-card"),th=el("div","status-thumb","👥"),m=el("div","meta");m.append(el("b",0,c.name||"Community"),el("small",0,(c.members||[]).length+" members · Tap to open"));b.append(th,m,el("span",0,"›"));b.onclick=()=>openCommunity(c);L.appendChild(b)});
+ L.appendChild(el("div","section-label","Discover"));const other=communities.filter(c=>!c.members?.includes(me.uid));if(!other.length)L.appendChild(el("p","empty","No public communities to discover yet."));other.forEach(c=>{const b=el("button","group-card"),m=el("div","meta");b.append(el("div","status-thumb","🌐"),m);m.append(el("b",0,c.name||"Community"),el("small",0,(c.members||[]).length+" members"));const join=el("span",0,"Join");join.style.color="var(--acc)";b.appendChild(join);b.onclick=()=>joinCommunity(c);L.appendChild(b)})
+}
+async function createCommunity(){const name=prompt("Community name:");if(!name||!name.trim())return;try{const ref=await addDoc(collection(db,"communities"),{name:name.trim().slice(0,60),owner:me.uid,members:[me.uid],ts:Date.now()});toast("Community created");const c=communities.find(x=>x.id==ref.id)||{id:ref.id,name:name.trim(),members:[me.uid]};openCommunity(c)}catch(e){err(e)}}
+async function joinCommunity(c){try{await updateDoc(doc(db,"communities",c.id),{members:arrayUnion(me.uid)});toast("Joined community")}catch(e){err(e)}}
+function openCommunity(c){if(groupUnsub){groupUnsub();groupUnsub=null}const wrap=el("div");const list=el("div");list.style.minHeight="180px";list.style.maxHeight="45vh";list.style.overflow="auto";wrap.appendChild(list);const footer=el("footer"),input=el("input");input.placeholder="Message community";const send=el("button",0,"Send");footer.append(input,send);const modal=featureModal(c.name||"Community",wrap,footer);
+ const draw=()=>{list.innerHTML="";groupMsgs.forEach(m=>{const row=el("p");row.style.padding="8px 10px";row.style.borderRadius="12px";row.style.background=m.uid==me.uid?"#d9fdd3":"#f1f3f4";row.textContent=(m.name||"Member")+": "+m.text;list.appendChild(row)});list.scrollTop=list.scrollHeight};
+ groupUnsub=onSnapshot(query(collection(db,"communityMessages"),where("communityId","==",c.id)),s=>{groupMsgs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.ts-b.ts);draw()},err);
+ const submit=async()=>{const t=input.value.trim();if(!t)return;input.value="";try{await addDoc(collection(db,"communityMessages"),{communityId:c.id,uid:me.uid,name:(U.find(x=>x.id==me.uid)||{}).name||"Member",text:t.slice(0,2000),ts:Date.now()})}catch(e){err(e)}};send.onclick=submit;input.onkeydown=e=>{if(e.key==="Enter")submit()};modal.ov.addEventListener("remove",()=>{if(groupUnsub){groupUnsub();groupUnsub=null}});const obs=new MutationObserver(()=>{if(!document.body.contains(modal.ov)){if(groupUnsub){groupUnsub();groupUnsub=null}obs.disconnect()}});obs.observe(document.body,{childList:true});
+}
+/* ---------- END UPDATES + COMMUNITIES ---------- */
+
 document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
  tab=b.dataset.tab;
  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x==b));
@@ -657,25 +723,8 @@ $("cm").onclick=()=>{if(!peer)return;menu([
 
 /* emoji panel */
 const EM="😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😢 😭 😡 👍 👎 🙏 👏 💪 🎉 ❤️ 🔥 ✨ 💯 😴 🤝 👋 😅 😇 🙂 😉 🤗 😮 😱 🥰 😋 😜 🤩 🥳 😬 🙄 🤲 🌹".split(" ");
-
-EM.forEach(e=>{
-  const b=el("button",0,e);
-  b.type="button";
-  b.onclick=()=>{
-    const start=inp.selectionStart ?? inp.value.length;
-    const end=inp.selectionEnd ?? inp.value.length;
-    inp.value=inp.value.slice(0,start)+e+inp.value.slice(end);
-    inp.focus();
-    const pos=start+e.length;
-    inp.setSelectionRange(pos,pos);
-    syncBtn();
-  };
-  $("emp").appendChild(b);
-});
-
-$("emo").onclick=()=>{
-  $("emp").classList.toggle("hide");
-};
+EM.forEach(e=>{const b=el("button",0,e);b.onclick=()=>{inp.value+=e;syncBtn()};$("emp").appendChild(b)});
+$("emo").onclick=()=>{$("emp").classList.toggle("hide");$("msgs").scrollTop=$("msgs").scrollHeight};
 
 async function send(){const t=inp.value.trim();if(!t||!peer)return;inp.value="";syncBtn();
  try{await addDoc(collection(db,"messages"),{from:me.uid,to:peer.id,text:t,ts:Date.now()})}catch(x){err(x)}
