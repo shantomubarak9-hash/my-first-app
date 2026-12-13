@@ -566,4 +566,126 @@ const statusFile=el("input");statusFile.type="file";statusFile.accept="image/*";
 function drawCommunities(L){
  const actions=el("div","community-actions");const create=el("button",0,"＋ New community");create.onclick=createCommunity;actions.appendChild(create);L.appendChild(actions);
  L.appendChild(el("div","section-label","Your communities"));const mine=communities.filter(c=>Array.isArray(c.members)&&c.members.includes(me.uid));
- if(!mine.length)L.appendChild(el("p","em
+ if(!mine.length)L.appendChild(el("p","empty","No communities yet. Create one and invite people."));
+ mine.forEach(c=>{const b=el("button","group-card"),th=el("div","status-thumb","👥"),m=el("div","meta");m.append(el("b",0,c.name||"Community"),el("small",0,(c.members||[]).length+" members · Tap to open"));b.append(th,m,el("span",0,"›"));b.onclick=()=>openCommunity(c);L.appendChild(b)});
+ L.appendChild(el("div","section-label","Discover"));const other=communities.filter(c=>!(c.members||[]).includes(me.uid));if(!other.length)L.appendChild(el("p","empty","No public communities to discover yet."));other.forEach(c=>{const b=el("button","group-card"),m=el("div","meta");b.append(el("div","status-thumb","🌐"),m);m.append(el("b",0,c.name||"Community"),el("small",0,(c.members||[]).length+" members"));const join=el("span",0,"Join");join.style.color="var(--acc)";b.appendChild(join);b.onclick=()=>joinCommunity(c);L.appendChild(b)})
+}
+async function createCommunity(){const name=prompt("Community name:");if(!name||!name.trim())return;try{const ref=await addDoc(collection(db,"communities"),{name:name.trim().slice(0,60),owner:me.uid,members:[me.uid],ts:Date.now()});toast("Community created");const c=communities.find(x=>x.id==ref.id)||{id:ref.id,name:name.trim(),members:[me.uid]};openCommunity(c)}catch(e){err(e)}}
+async function joinCommunity(c){try{await updateDoc(doc(db,"communities",c.id),{members:arrayUnion(me.uid)});toast("Joined community")}catch(e){err(e)}}
+function openCommunity(c){if(groupUnsub){groupUnsub();groupUnsub=null}groupMsgs=[];const wrap=el("div");const list=el("div");list.style.minHeight="180px";list.style.maxHeight="45vh";list.style.overflow="auto";wrap.appendChild(list);const footer=el("footer"),input=el("input");input.placeholder="Message community";const send=el("button",0,"Send");footer.append(input,send);const modal=featureModal(c.name||"Community",wrap,footer);
+ const draw=()=>{list.innerHTML="";groupMsgs.forEach(m=>{const row=el("p");row.style.padding="8px 10px";row.style.borderRadius="12px";row.style.background=m.uid==me.uid?"#d9fdd3":"#f1f3f4";row.textContent=(m.name||"Member")+": "+m.text;list.appendChild(row)});list.scrollTop=list.scrollHeight};
+ groupUnsub=onSnapshot(query(collection(db,"communityMessages"),where("communityId","==",c.id)),s=>{groupMsgs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.ts-b.ts);draw()},err);
+ const submit=async()=>{const t=input.value.trim();if(!t)return;input.value="";try{await addDoc(collection(db,"communityMessages"),{communityId:c.id,uid:me.uid,name:myProfile().name||"Member",text:t.slice(0,2000),ts:Date.now()})}catch(e){err(e)}};send.onclick=submit;input.onkeydown=e=>{if(e.key==="Enter")submit()};
+ const obs=new MutationObserver(()=>{if(!document.body.contains(modal.ov)){if(groupUnsub){groupUnsub();groupUnsub=null}obs.disconnect()}});obs.observe(document.body,{childList:true});
+}
+/* ---------- END UPDATES + COMMUNITIES ---------- */
+
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
+ tab=b.dataset.tab;
+ document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x==b));
+ $("ttl").textContent=tab=="chats"?"Kotha":b.querySelector("small").textContent;
+ $("sr").classList.toggle("hide",tab!="chats");
+ $("fab").classList.toggle("hide",tab=="calls");
+ $("fab").setAttribute("aria-label",
+  tab=="communities"?"Create group":tab=="updates"?"Create status":"Find friend by ID");
+ drawList();
+});
+$("q").oninput=drawList;
+$("fab").onclick=()=>{
+ if(tab=="communities"){createCommunity();return}
+ if(tab=="updates"){createStatusMenu();return}
+ if(tab=="chats"){findById()}
+};
+$("hcam").onclick=soon;
+function readAll(){const r={};recv.forEach(m=>{r[m.from]=Math.max(r[m.from]||0,m.ts)});SV("kr_"+me.uid,r);toast("All chats marked as read");drawList()}
+$("hm").onclick=()=>menu([
+ ["Find friend by ID",findById],["New group",soon],["Broadcast lists",soon],["Linked devices",soon],["Starred",soon],
+ ["Read all",readAll],["Events",soon],["Settings",openSettings]]);
+/* ---------- END CHAT LIST ---------- */
+
+/* ---------- SETTINGS ---------- */
+function openSettings(){show("set");buildSettings()}
+function editName(){const m=myProfile();const n=prompt("Your name",m.name||"");
+ if(n&&n.trim())updateDoc(doc(db,"users",me.uid),{name:n.trim().slice(0,24)}).then(()=>toast("Name updated")).catch(err)}
+function buildSettings(){const S=$("sl");S.innerHTML="";const m=myProfile();
+ const pr=el("button","sr2");const a=av(m.name||"?",m.photo);a.style.width=a.style.height="64px";a.style.fontSize="26px";
+ const tx=el("div","mid2");tx.appendChild(el("b",0,m.name||"You"));tx.appendChild(el("span",0,m.handle?"@"+m.handle:"Tap to change photo"));
+ pr.append(a,tx);pr.onclick=()=>fi.click();S.appendChild(pr);
+ const R=[
+  ["✏️","Name","Edit your display name",editName],
+  ["🆔","ID",m.handle?"@"+m.handle+" · বন্ধুকে এই ID দিন":"আপনার ID সেট করুন",setHandle],
+  ["⭐","Subscriptions","Explore premium benefits",soon],
+  ["💻","Linked devices","Use Kotha on other devices",soon],
+  ["🔑","Account",(me&&me.email)||"Security notifications",()=>toast((me&&me.email)||"Account")],
+  ["🔒","Privacy","Blocked accounts, disappearing messages",soon],
+  ["📋","Lists","Manage people and groups",soon],
+  ["💬","Chats","Chat theme, wallpaper",themeMenu],
+  ["🎨","Appearance","Chat theme, app theme",themeMenu],
+  ["📢","Broadcasts","Manage lists and send broadcasts",soon],
+  ["📅","Events","View and manage events",soon],
+  ["🔔","Notifications","Message tones: "+(soundOn()?"On":"Off"),()=>{localStorage.setItem("ksnd",soundOn()?"0":"1");toast("Message tones "+(soundOn()?"On":"Off"));buildSettings()}],
+  ["🚪","Log out","Sign out of Kotha",()=>signOut(auth)]];
+ R.forEach(r=>{const b=el("button","sr2");b.appendChild(el("span","si",r[0]));
+  const t=el("div","mid2");t.appendChild(el("b",0,r[1]));t.appendChild(el("span",0,r[2]));b.appendChild(t);b.onclick=r[3];S.appendChild(b)})}
+$("sback").onclick=()=>{show("home");drawList()};
+/* ---------- END SETTINGS ---------- */
+
+/* ---------- VOICE PLAYER ---------- */
+const VA=new Audio();VA.preload="auto";let vaKey=null,vaDur=0;
+function refreshVoice(){document.querySelectorAll(".vm").forEach(n=>{
+ const on=n.dataset.k==vaKey,tot=+n.dataset.d||(on&&isFinite(VA.duration)?VA.duration:0)||0;
+ n.querySelector(".vp").textContent=on&&!VA.paused?"⏸":"▶";
+ n.querySelector(".vfill").style.width=on&&tot?Math.min(100,VA.currentTime/tot*100)+"%":"0%";
+ n.querySelector(".vt").textContent=fmt(on&&!VA.paused?VA.currentTime:(on&&VA.currentTime?VA.currentTime:tot))})}
+function playVoice(m){const k=m.id||String(m.ts);
+ if(vaKey==k){if(VA.paused)VA.play().catch(()=>toast("Cannot play this voice message"));else VA.pause();refreshVoice();return}
+ VA.pause();VA.src=m.audio;vaKey=k;vaDur=m.dur||0;
+ try{VA.load()}catch(x){}
+ VA.play().catch(()=>{toast("Cannot play this voice message on this browser");vaKey=null;refreshVoice()});refreshVoice()}
+function seekVoice(m,ratio){const k=m.id||String(m.ts);
+ if(vaKey!=k){playVoice(m);return}
+ const tot=m.dur||(isFinite(VA.duration)?VA.duration:0);
+ if(tot){try{VA.currentTime=Math.max(0,Math.min(tot-0.05,ratio*tot))}catch(x){}}refreshVoice()}
+VA.onplay=VA.onpause=VA.ontimeupdate=refreshVoice;
+VA.onended=()=>{vaKey=null;try{VA.currentTime=0}catch(x){}refreshVoice()};
+VA.onerror=()=>{if(vaKey){toast("Voice message cannot be played here");vaKey=null;refreshVoice()}};
+/* ---------- END VOICE PLAYER ---------- */
+
+/* ---------- CHAT SCREEN ---------- */
+/* ---------- DELETE / SEEN / CALL HISTORY ---------- */
+function attachLong(node,fn){let t=null;const c=()=>{clearTimeout(t);t=null};
+ node.addEventListener("touchstart",()=>{c();t=setTimeout(()=>{t=null;fn()},500)},{passive:true});
+ ["touchmove","touchend","touchcancel"].forEach(ev=>node.addEventListener(ev,c,{passive:true}));
+ node.addEventListener("contextmenu",e=>{e.preventDefault();fn()})}
+function msgMenu(m){
+ if(m.del){menu([["Delete for me",()=>delMe(m)]]);return}
+ const it=[];
+ it.push([m.pinned?"Unpin message":"Pin message",()=>togglePin(m)]);
+ if(m.text&&!m.image&&!m.audio)it.push(["Copy",()=>{try{navigator.clipboard.writeText(m.text);toast("Copied")}catch(x){}}]);
+ it.push(["Delete for me",()=>delMe(m)]);
+ if(m.from==me.uid)it.push(["Delete for everyone",()=>delAll(m)]);
+ menu(it)}
+async function togglePin(m){
+ try{
+  const others=pair(peer.id).filter(x=>x.id!==m.id&&x.pinned);
+  if(m.pinned){await updateDoc(doc(db,"messages",m.id),{pinned:false});toast("Message unpinned")}
+  else{
+   for(const old of others)await updateDoc(doc(db,"messages",old.id),{pinned:false});
+   await updateDoc(doc(db,"messages",m.id),{pinned:true});toast("Message pinned")
+  }
+ }catch(x){err(x)}
+}
+function pinLabel(m){return m.image?"📷 Photo":m.audio?"🎤 Voice message":(m.text||"Message")}
+function delMe(m){if(!confirm("Delete this message from this phone?"))return;
+ const d=dl();d[m.id]=1;SV("kd_"+me.uid,d);
+ if(vaKey==m.id){VA.pause();vaKey=null}
+ drawChat();toast("Deleted for you")}
+function delAll(m){if(!confirm("Delete this message for everyone?"))return;
+ if(vaKey==m.id){VA.pause();vaKey=null}
+ updateDoc(doc(db,"messages",m.id),{del:true,text:"",audio:null,image:null}).then(()=>toast("Deleted for everyone")).catch(err)}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&peer&&scr=="chat")drawChat()});
+
+const cdate=t=>{const d=new Date(t);return d.toDateString()==new Date().toDateString()?tm(t):d.getDate()+"/"+(d.getMonth()+1)};
+function drawCalls(L){
+ const arr=callsOut.concat(callsIn).filter((c,i,a)=>a.findIndex(x=>x.id==c.id)==i).sort((a,b)=>b.ts-a.ts);
+ if(!arr.length){L
