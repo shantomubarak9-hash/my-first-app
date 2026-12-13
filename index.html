@@ -126,7 +126,12 @@ body{
 <section id="chat" class="hide">
   <div class="bar"><button class="ic" id="back" aria-label="Back">←</button><div id="hav"></div><b id="hn" style="flex:1"></b></div>
   <div id="msgs"></div>
-  <div class="comp"><input id="mi" placeholder="Message" aria-label="Message"><button class="send" id="sd" aria-label="Send">➤</button></div>
+   <div class="comp">
+  <button id="picBtn" type="button">📷</button>
+  <input id="picFile" type="file" accept="image/*" hidden>
+  <input id="mi" placeholder="Message" aria-label="Message">
+  <button class="send" id="sd" aria-label="Send">➤</button>
+</div>
 </section>
 </div>
 <div id="toast" class="hide" role="status"></div>
