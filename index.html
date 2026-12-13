@@ -149,8 +149,8 @@ body{
   <button class="lnk" id="forgot">Forgot Password?</button>
 </section>
 <section id="home" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
-  <h1 id="ttl">Kotha</h1>
-  <div class="srch" id="sr">
+    <div class="bar"><h1 id="ttl">Kotha</h1><button class="ic" id="out" aria-label="Log out">Log out</button></div>
+    <div class="srch" id="sr"><input id="q" placeholder="Search people" aria-label="Search people"></div>
   <div id="list"></div>
   <nav id="nav">
  <button class="on" data-tab="chats">💬<small>Chats</small></button>
@@ -394,8 +394,7 @@ onAuthStateChanged(auth,u=>{stopRec(false);endCall(false);unsubs.forEach(f=>f())
   else if(call&&call.id==id){
    if(call.inc&&!call.pc)endCall(false,"Missed call");
    else if(d.status=="ended")endCall(false,"Call ended")}})},err))});
-function render(){peer?drawChat():drawList()}
-function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");mine();if(tab!="chats"){L.appendChild(el("p","empty","Coming soon"));return}const L=$("list");L.innerHTML="";const q=$("q").value.toLowerCase();
+function render(){peer?drawChat():drawList()}function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");mine();const L=$("list");L.innerHTML="";if(tab!="chats"){L.appendChild(el("p","empty","Coming soon"));return}const q=$("q").value.toLowerCase();
  const P=U.filter(u=>me&&u.id!=me.uid&&(u.name||"").toLowerCase().includes(q));
  if(!P.length){L.appendChild(el("p","empty",U.length<2?"No one else has joined yet. Ask a friend to sign up with the same link.":"No matches."));return}
  P.forEach(u=>{const ms=pair(u.id),l=ms[ms.length-1];const b=el("button","row");b.appendChild(av(u.name||"?",u.photo));
