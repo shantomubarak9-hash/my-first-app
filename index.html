@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -512,7 +512,7 @@ function drawUpdates(L){
 function createStatusMenu(){menu([["Text status",()=>createTextStatus()],["Photo status",()=>$("statusFile").click()]])}
 async function createTextStatus(){const textValue=prompt("Write a status (visible for 24 hours):");if(!textValue||!textValue.trim())return;try{await addDoc(collection(db,"statuses"),{uid:me.uid,name:(U.find(x=>x.id==me.uid)||{}).name||"You",text:textValue.trim().slice(0,700),ts:Date.now()});toast("Status shared for 24 hours")}catch(e){err(e)}}
 async function createPhotoStatus(file){if(!file||!file.type.startsWith("image/"))return;try{const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,900/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.55))};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(file)});if(data.length>700000){toast("Choose a smaller image");return}await addDoc(collection(db,"statuses"),{uid:me.uid,image:data,text:"",ts:Date.now()});toast("Photo status shared for 24 hours")}catch(e){err(e)}}
- function viewStatus(st){const u=U.find(x=>x.id==st.uid)||{name:"Kotha user"};const content=el("div");content.appendChild(el("b",0,u.name||"Kotha user"));content.appendChild(el("p",0,new Date(st.ts).toLocaleString()));if(st.image){const im=el("img");im.src=st.image;content.appendChild(im)}if(st.text)content.appendChild(el("p",0,st.text));featureModal("Status",content)}
+function viewStatus(st){const u=U.find(x=>x.id==st.uid)||{name:"Kotha user"};const content=el("div");content.appendChild(el("b",0,u.name||"Kotha user"));content.appendChild(el("p",0,new Date(st.ts).toLocaleString()));if(st.image){const im=el("img");im.src=st.image;content.appendChild(im)}if(st.text)content.appendChild(el("p",0,st.text));featureModal("Status",content)}
 const statusFile=el("input");statusFile.type="file";statusFile.accept="image/*";statusFile.className="hide";statusFile.id="statusFile";statusFile.onchange=()=>{const f=statusFile.files[0];statusFile.value="";createPhotoStatus(f)};document.body.appendChild(statusFile);
 /* ---------- WHATSAPP-STYLE COMMUNITIES / GROUP CHAT ---------- */
 function drawCommunities(L){
@@ -536,11 +536,17 @@ document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x==b));
  $("ttl").textContent=tab=="chats"?"Kotha":b.querySelector("small").textContent;
  $("sr").classList.toggle("hide",tab!="chats");
- $("fab").classList.toggle("hide",tab!="chats");
+ $("fab").classList.toggle("hide",tab=="calls");
+ $("fab").setAttribute("aria-label",
+  tab=="communities"?"Create group":tab=="updates"?"Create status":"New chat");
  drawList();
 });
 $("q").oninput=drawList;
-$("fab").onclick=()=>{$("list").scrollTop=0;$("q").focus();toast("Search a person to start chatting")};
+$("fab").onclick=()=>{
+ if(tab=="communities"){createCommunity();return}
+ if(tab=="updates"){createStatusMenu();return}
+ if(tab=="chats"){$("list").scrollTop=0;$("q").focus();toast("Search a person to start chatting")}
+};
 $("hcam").onclick=soon;
 function readAll(){const r={};recv.forEach(m=>{r[m.from]=Math.max(r[m.from]||0,m.ts)});SV("kr_"+me.uid,r);toast("All chats marked as read");drawList()}
 $("hm").onclick=()=>menu([
