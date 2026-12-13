@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>window.addEventListener("error",function(e){var d=document.createElement("div");d.style.cssText="position:fixed;bottom:0;left:0;right:0;background:#e11d48;color:#fff;padding:8px;font:12px monospace;z-index:99";d.textContent="JS error: "+e.message+" (line "+e.lineno+")";document.body.appendChild(d)})</script>
 <title>Kotha Chat</title>
 <link rel="manifest" href="manifest.json">
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
@@ -131,7 +132,7 @@ body{
  font-weight:800;
 }
 
-#picBtn{font-size:20px;padding:4px 8px}
+#picBtn{font-size:20px;padding:4px 8px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -162,7 +163,7 @@ body{
   <div class="bar"><button class="ic" id="back" aria-label="Back">←</button><div id="hav"></div><b id="hn" style="flex:1"></b></div>
   <div id="msgs"></div>
    <div class="comp">
-  <button id="picBtn" type="button">📷</button>
+  <label id="picBtn" for="picFile">📷</label>
 
 <input id="picFile" type="file" accept="image/*" style="display:none">
 
@@ -426,8 +427,7 @@ async function send(){const t=inp.value.trim();if(!t||!peer)return;inp.value="";
 $("sd").onclick=send;inp.onkeydown=e=>{if(e.key=="Enter")send()};
 
 /* ---------- PHOTO MESSAGES ---------- */
-$("picBtn").onclick=()=>$("picFile").click();
-$("picFile").onchange=async()=>{
+$("picFile").addEventListener("change",async()=>{
  const f=$("picFile").files[0];
  $("picFile").value="";
  if(!f||!peer||!me)return;
@@ -451,11 +451,12 @@ $("picFile").onchange=async()=>{
    r.onerror=reject;
    r.readAsDataURL(f);
   });
+  toast("Sending photo...");
   if(data.length>700000){toast("Choose a smaller image");return}
   await addDoc(collection(db,"messages"),{from:me.uid,to:peer.id,text:"Photo",image:data,ts:Date.now()});
   toast("Photo sent");
  }catch(x){err(x)}
-};
+});
 /* ---------- END PHOTO ---------- */
 </script>
 </body>
