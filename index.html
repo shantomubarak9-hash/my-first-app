@@ -401,6 +401,14 @@ function drawList(){$("chat").classList.add("hide");$("home").classList.remove("
  P.forEach(u=>{const ms=pair(u.id),l=ms[ms.length-1];const b=el("button","row");b.appendChild(av(u.name||"?",u.photo));
   const mid=el("div","mid");mid.appendChild(el("b",0,u.name));mid.appendChild(el("span",0,l?(l.from==me.uid?"You: ":"")+l.text:"Say hello 👋"));b.appendChild(mid);
   b.appendChild(el("div","rt",l?tm(l.ts):""));b.onclick=()=>{peer=u;$("home").classList.add("hide");$("chat").classList.remove("hide");$("hn").textContent=u.name;$("hav").replaceChildren(av(u.name||"?",u.photo));drawChat();inp.focus()};L.appendChild(b)})}
+  let tab="chats";
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
+ tab=b.dataset.tab;
+ document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x==b));
+ $("ttl").textContent=tab=="chats"?"Kotha":b.querySelector("small").textContent;
+ $("sr").classList.toggle("hide",tab!="chats");
+ drawList();
+});
 $("q").oninput=drawList;
 function drawChat(){if(!peer)return;const M=$("msgs");M.innerHTML="";
  pair(peer.id).forEach(m=>{const d=el("div","m"+(m.from==me.uid?" me":""));
