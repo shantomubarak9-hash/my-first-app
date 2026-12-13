@@ -367,7 +367,15 @@ $("q").oninput=drawList;
 function drawChat(){if(!peer)return;const M=$("msgs");M.innerHTML="";
  pair(peer.id).forEach(m=>{const d=el("div","m"+(m.from==me.uid?" me":""));
   if(m.audio){const a=el("audio");a.controls=true;a.preload="metadata";a.src=m.audio;d.appendChild(a)}
-  else d.appendChild(document.createTextNode(m.text));
+  else if(m.image){
+ const im=el("img");
+ im.src=m.image;
+ im.style.width="100%";
+ im.style.maxWidth="220px";
+ im.style.borderRadius="10px";
+ d.appendChild(im);
+}
+else d.appendChild(document.createTextNode(m.text));
   d.appendChild(el("small",0,tm(m.ts)+(m.audio&&m.dur?" · "+m.dur+"s":"")));M.appendChild(d)});M.scrollTop=M.scrollHeight}
 $("back").onclick=()=>{stopRec(false);peer=null;drawList()};
 async function send(){const t=inp.value.trim();if(!t||!peer)return;inp.value="";
