@@ -657,8 +657,25 @@ $("cm").onclick=()=>{if(!peer)return;menu([
 
 /* emoji panel */
 const EM="😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😢 😭 😡 👍 👎 🙏 👏 💪 🎉 ❤️ 🔥 ✨ 💯 😴 🤝 👋 😅 😇 🙂 😉 🤗 😮 😱 🥰 😋 😜 🤩 🥳 😬 🙄 🤲 🌹".split(" ");
-EM.forEach(e=>{const b=el("button",0,e);b.onclick=()=>{inp.value+=e;syncBtn()};$("emp").appendChild(b)});
-$("emo").onclick=()=>{$("emp").classList.toggle("hide");$("msgs").scrollTop=$("msgs").scrollHeight};
+
+EM.forEach(e=>{
+  const b=el("button",0,e);
+  b.type="button";
+  b.onclick=()=>{
+    const start=inp.selectionStart ?? inp.value.length;
+    const end=inp.selectionEnd ?? inp.value.length;
+    inp.value=inp.value.slice(0,start)+e+inp.value.slice(end);
+    inp.focus();
+    const pos=start+e.length;
+    inp.setSelectionRange(pos,pos);
+    syncBtn();
+  };
+  $("emp").appendChild(b);
+});
+
+$("emo").onclick=()=>{
+  $("emp").classList.toggle("hide");
+};
 
 async function send(){const t=inp.value.trim();if(!t||!peer)return;inp.value="";syncBtn();
  try{await addDoc(collection(db,"messages"),{from:me.uid,to:peer.id,text:t,ts:Date.now()})}catch(x){err(x)}
