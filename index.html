@@ -395,7 +395,7 @@ onAuthStateChanged(auth,u=>{stopRec(false);endCall(false);unsubs.forEach(f=>f())
    if(call.inc&&!call.pc)endCall(false,"Missed call");
    else if(d.status=="ended")endCall(false,"Call ended")}})},err))});
 function render(){peer?drawChat():drawList()}
-function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");mine();const L=$("list");L.innerHTML="";const q=$("q").value.toLowerCase();
+function drawList(){$("chat").classList.add("hide");$("home").classList.remove("hide");mine();if(tab!="chats"){L.appendChild(el("p","empty","Coming soon"));return}const L=$("list");L.innerHTML="";const q=$("q").value.toLowerCase();
  const P=U.filter(u=>me&&u.id!=me.uid&&(u.name||"").toLowerCase().includes(q));
  if(!P.length){L.appendChild(el("p","empty",U.length<2?"No one else has joined yet. Ask a friend to sign up with the same link.":"No matches."));return}
  P.forEach(u=>{const ms=pair(u.id),l=ms[ms.length-1];const b=el("button","row");b.appendChild(av(u.name||"?",u.photo));
