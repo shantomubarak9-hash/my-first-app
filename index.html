@@ -312,6 +312,20 @@ $("go").onclick=async()=>{const e=$("em").value.trim(),p=$("pw").value,n=$("nm")
  if(!e||!p){toast("Enter email and password");return}
  try{if(mode=="signup"){if(!n){toast("Enter your name");return}const c=await createUserWithEmailAndPassword(auth,e,p);await setDoc(doc(db,"users",c.user.uid),{name:n,email:e})}
  else await signInWithEmailAndPassword(auth,e,p)}catch(x){err(x)}};
+  $("forgot").onclick=async()=>{
+ const email=$("em").value.trim();
+ if(!email){
+  toast("Enter your email first");
+  $("em").focus();
+  return;
+ }
+ try{
+  await sendPasswordResetEmail(auth,email);
+  toast("Password reset link sent. Check your email.");
+ }catch(x){
+  err(x);
+ }
+};
 $("out").onclick=()=>signOut(auth);
 onAuthStateChanged(auth,u=>{stopRec(false);endCall(false);unsubs.forEach(f=>f());unsubs=[];sent=[];recv=[];U=[];peer=null;me=u;seen=new Set();first=true;
  $("auth").classList.toggle("hide",!!u);$("home").classList.toggle("hide",!u);$("chat").classList.add("hide");
