@@ -680,12 +680,131 @@ function delMe(m){if(!confirm("Delete this message from this phone?"))return;
  const d=dl();d[m.id]=1;SV("kd_"+me.uid,d);
  if(vaKey==m.id){VA.pause();vaKey=null}
  drawChat();toast("Deleted for you")}
-function delAll(m){if(!confirm("Delete this message for everyone?"))return;
+function delAll(m){ifunctionf(!confirm("Delete this message for everyone?"))return;
  if(vaKey==m.id){VA.pause();vaKey=null}
  updateDoc(doc(db,"messages",m.id),{del:true,text:"",audio:null,image:null}).then(()=>toast("Deleted for everyone")).catch(err)}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&peer&&scr=="chat")drawChat()});
 
 const cdate=t=>{const d=new Date(t);return d.toDateString()==new Date().toDateString()?tm(t):d.getDate()+"/"+(d.getMonth()+1)};
-function drawCalls(L){
+ function drawCalls(L){
  const arr=callsOut.concat(callsIn).filter((c,i,a)=>a.findIndex(x=>x.id==c.id)==i).sort((a,b)=>b.ts-a.ts);
- if(!arr.length){L
+ if(!arr.length){L.appendChild(el("p","empty","কোনো কল হিস্ট্রি নেই।"));return}
+ arr.forEach(c=>{
+  const out=c.from==me.uid,pid=out?c.to:c.from;
+  const u=U.find(x=>x.id==pid)||{id:pid,name:"Unknown"};
+  const miss=!out&&(c.status=="missed"||c.status=="busy"||c.status=="ringing");
+  const b=el("button","row");b.appendChild(av(u.name||"?",u.photo));
+  const mid=el("div","mid");mid.appendChild(el("b",0,u.name||"Unknown"));
+  mid.appendChild(el("span",0,(out?"↗ ":"↙ ")+(c.video?"Video":"Audio")+(miss?" · Missed":"")));
+  b.appendChild(mid);
+  const rt=el("div","rt"+(miss?"":""));rt.appendChild(el("span",0,cdate(c.ts)));b.appendChild(rt);
+  b.onclick=()=>openChat(u);
+  L.appendChild(b)})}
+
+function openChat(u){
+ peer=u;addContact(u.id);
+ $("hav").replaceChildren(av(u.name||"?",u.photo));
+ $("hn").textContent=u.name||"";
+ $("csb").classList.add("hide");$("cq").value="";
+ $("emp").classList.add("hide");
+ inp.value="";syncBtn();
+ $("msgs").dataset.p="";
+ applyTheme();show("chat");markRead(u.id);drawChat()}
+
+function drawChat(){
+ if(!peer||!me)return;
+ markRead(peer.id);
+ const q=$("cq").value.trim().toLowerCase();
+ let ms=pair(peer.id);
+ const pin=ms.filter(m=>m.pinned&&!m.del).pop();
+ const pb=$("pinnedBar");
+ if(pin){
+  pb.classList.remove("hide");
+  const w=el("div");w.appendChild(el("b",0,"📌 Pinned message"));w.appendChild(el("span",0,pinLabel(pin)));
+  pb.replaceChildren(w);
+  pb.onclick=()=>{const n=$("msgs").querySelector('[data-id="'+pin.id+'"]');if(n)n.scrollIntoView({block:"center"})};
+ }else pb.classList.add("hide");
+ if(q)ms=ms.filter(m=>!m.del&&(m.text||"").toLowerCase().includes(q));
+ const M=$("msgs");
+ const atBottom=M.scrollHeight-M.scrollTop-M.clientHeight<120;
+ M.innerHTML="";
+ ms.forEach(m=>{
+  const d=el("div","m"+(m.from==me.uid?" me":""));d.dataset.id=m.id;
+  if(m.pinned&&!m.del)d.appendChild(el("div","pinmark","📌 Pinned"));
+  if(m.del){
+   d.appendChild(el("i",0,"🚫 Message deleted"));
+  }else if(m.audio){
+   const vm=el("div","vm");vm.dataset.k=m.id;vm.dataset.d=m.dur||0;
+   const vp=el("button","vp","▶");
+   const vb=el("div","vbar");vb.appendChild(el("div","vfill"));
+   const vt=el("span","vt",fmt(m.dur));
+   vm.append(vp,vb,vt);
+   vm.onclick=()=>playVoice(m);
+   vb.onclick=e=>{e.stopPropagation();const r=vb.getBoundingClientRect();seekVoice(m,(e.clientX-r.left)/r.width)};
+   d.appendChild(vm);
+  }else{
+   if(m.image){
+    const im=el("img");im.src=m.image;im.alt="";
+    im.style.cssText="max-width:100%;max-height:260px;border-radius:10px;display:block;margin-bottom:4px";
+    im.onclick=()=>{const c=el("div");const big=el("img");big.src=m.image;c.appendChild(big);featureModal("Photo",c)};
+    d.appendChild(im);
+   }
+   if(m.text)d.appendChild(el("div",0,m.text));
+  }
+  d.appendChild(el("small",0,tm(m.ts)));
+  attachLong(d,()=>msgMenu(m));
+  M.appendChild(d)});
+ if(atBottom||M.dataset.p!=peer.id){M.scrollTop=M.scrollHeight;M.dataset.p=peer.id}
+ refreshVoice()}
+
+async function sendText(){
+ const t=inp.value.trim();if(!t||!peer||!me)return;
+ inp.value="";syncBtn();
+ try{await addDoc(collection(db,"messages"),{from:me.uid,to:peer.id,text:t.slice(0,4000),ts:Date.now()})}catch(x){err(x)}}
+
+function readImg(file,max,q){return new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{const im=new Image();im.onerror=no;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",q))};im.src=r.result};r.readAsDataURL(file)})}
+
+async function sendImage(file){
+ if(!file||!peer||!me||!file.type.startsWith("image/"))return;
+ const to=peer.id;
+ try{
+  toast("Sending photo…");
+  let d=await readImg(file,900,.6);
+  if(d.length>MAX_B64)d=await readImg(file,600,.5);
+  if(d.length>MAX_B64){toast("Photo too large");return}
+  await addDoc(collection(db,"messages"),{from:me.uid,to,text:"",image:d,ts:Date.now()});
+  toast("Photo sent");
+ }catch(x){err(x)}}/* ---------- CHAT EVENTS ---------- */
+$("back").onclick=()=>{stopRec(false);VA.pause();vaKey=null;peer=null;$("emp").classList.add("hide");show("home");drawList()};
+$("sd").onclick=sendText;
+inp.oninput=syncBtn;
+inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();sendText()}};
+
+const EMO=["😀","😂","😊","😍","😘","😎","🤔","😢","😭","😡","👍","👎","🙏","👏","🎉","❤️","🔥","💯","😅","🤣","😴","🥰","😇","🤝","👋","✅","❌","🌹","☕","🎂"];
+const emp=$("emp");
+EMO.forEach(x=>{const b=el("button",0,x);b.onclick=()=>{inp.value+=x;syncBtn();inp.focus()};emp.appendChild(b)});
+$("emo").onclick=()=>emp.classList.toggle("hide");
+
+$("att").onclick=()=>$("picFile").click();
+$("cam").onclick=()=>$("camFile").click();
+$("picFile").onchange=()=>{const f=$("picFile").files[0];$("picFile").value="";sendImage(f)};
+$("camFile").onchange=()=>{const f=$("camFile").files[0];$("camFile").value="";sendImage(f)};
+
+$("cq").oninput=drawChat;
+$("cqx").onclick=()=>{$("cq").value="";$("csb").classList.add("hide");drawChat()};
+
+$("cm").onclick=()=>{
+ if(!peer)return;
+ const muted=!!mut()[peer.id];
+ menu([
+  ["Search",()=>{$("csb").classList.remove("hide");$("cq").focus()}],
+  [muted?"Unmute notifications":"Mute notifications",()=>{const m=mut();if(muted)delete m[peer.id];else m[peer.id]=1;SV("km_"+me.uid,m);toast(muted?"Unmuted":"Muted")}],
+  ["Wallpaper",themeMenu],
+  ["Clear chat",()=>{if(!confirm("Clear this chat on this phone?"))return;const c=clr();c[peer.id]=Date.now();SV("kc_"+me.uid,c);drawChat();toast("Chat cleared")}]
+ ])};
+/* ---------- END CHAT EVENTS ---------- */
+
+applyTheme();
+</script>
+</body>
+</html>
